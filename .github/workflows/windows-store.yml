@@ -1,0 +1,109 @@
+name: Windows Store build
+
+on:
+  push:
+    branches: [windows-store]
+    paths:
+      - .github/workflows/windows-store.yml
+      - build-windows-store.cjs
+      - electron-main.cjs
+      - package*.json
+      - src/**
+  workflow_dispatch:
+    inputs:
+      identity_name:
+        description: Package/Identity/Name from Partner Center
+        required: true
+      publisher:
+        description: Package/Identity/Publisher from Partner Center
+        required: true
+      publisher_display_name:
+        description: Package/Properties/PublisherDisplayName from Partner Center
+        required: true
+      display_name:
+        description: Reserved Microsoft Store app name
+        default: Screenwriter Studio
+        required: true
+      package_version:
+        description: Four-part Store package version
+        default: '1.0.0.0'
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  windows-x64:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    env:
+      STORE_IDENTITY_NAME: ${{ inputs.identity_name }}
+      STORE_PUBLISHER: ${{ inputs.publisher }}
+      STORE_PUBLISHER_DISPLAY_NAME: ${{ inputs.publisher_display_name }}
+      STORE_DISPLAY_NAME: ${{ inputs.display_name }}
+      STORE_PACKAGE_VERSION: ${{ inputs.package_version }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npm test
+      - run: npm run build
+      - name: Build Windows x64
+        shell: pwsh
+        run: |
+          if ($env:STORE_IDENTITY_NAME) {
+            node build-windows-store.cjs
+          } else {
+            node build-windows-store.cjs --preview
+          }
+      - name: Launch the packaged executable
+        shell: pwsh
+        run: |
+          $exe = Resolve-Path 'dist/windows/win-unpacked/ScreenwriterStudio.exe'
+          $profile = Join-Path $env:RUNNER_TEMP 'screenwriter-launch-test'
+          $app = Start-Process $exe -ArgumentList ('--user-data-dir="{0}"' -f $profile) -PassThru
+          try {
+            $timer = [Diagnostics.Stopwatch]::StartNew()
+            while ($timer.Elapsed.TotalSeconds -lt 30) {
+              $app.Refresh()
+              if ($app.HasExited) { throw "The Windows app exited with status $($app.ExitCode)." }
+              if ($app.MainWindowTitle -eq 'Screenwriter Studio') { exit 0 }
+              Start-Sleep -Milliseconds 500
+            }
+            throw 'The packaged app did not open the Screenwriter Studio window.'
+          } finally {
+            if (!$app.HasExited) { Stop-Process -Id $app.Id }
+          }
+      - name: Verify the AppX identity and launch target
+        if: github.event_name == 'workflow_dispatch'
+        shell: pwsh
+        run: |
+          $file = Get-ChildItem 'dist/windows/*.appx' | Select-Object -First 1
+          $archive = [IO.Compression.ZipFile]::OpenRead($file.FullName)
+          try {
+            $reader = [IO.StreamReader]::new($archive.GetEntry('AppxManifest.xml').Open())
+            try { [xml]$manifest = $reader.ReadToEnd() } finally { $reader.Dispose() }
+            $package = $manifest.Package
+            if ($package.Identity.Name -cne $env:STORE_IDENTITY_NAME -or
+                $package.Identity.Publisher -cne $env:STORE_PUBLISHER -or
+                $package.Identity.Version -cne $env:STORE_PACKAGE_VERSION -or
+                $package.Properties.PublisherDisplayName -cne $env:STORE_PUBLISHER_DISPLAY_NAME -or
+                $package.Properties.DisplayName -cne $env:STORE_DISPLAY_NAME -or
+                $package.Identity.ProcessorArchitecture -ne 'x64') {
+              throw 'The package manifest does not match the requested Store identity.'
+            }
+            $launch = $package.Applications.Application.Executable.Replace('\', '/')
+            if (-not $archive.GetEntry($launch)) { throw "Missing package launch executable $launch." }
+          } finally { $archive.Dispose() }
+      - uses: actions/upload-artifact@v4
+        if: github.event_name == 'workflow_dispatch'
+        with:
+          name: Screenwriter-Studio-Store-x64
+          path: dist/windows/*.appx
+          if-no-files-found: error
