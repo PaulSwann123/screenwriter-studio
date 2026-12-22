@@ -102,6 +102,7 @@ async function buildWindows() {
             capabilities: ['runFullTrust'],
             languages: ['en-GB', 'en-US'],
             minVersion: '10.0.19041.0',
+            maxVersionTested: '10.0.26100.0',
           },
         }),
       },
