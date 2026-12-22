@@ -10,7 +10,8 @@
     "lint": "oxlint",
     "test": "tsx test-logic.ts",
     "desktop": "npm run build && node scripts/run-electron.mjs",
-    "dist:win": "npm run build && node scripts/package-win32.mjs"
+    "dist:win": "npm run build && node scripts/package-win32.mjs",
+    "installer:win": "npm run dist:win && node scripts/build-win32-installer.mjs"
   },
   "dependencies": {
     "@tailwindcss/vite": "^4.3.5",
