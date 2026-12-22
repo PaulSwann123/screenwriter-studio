@@ -63,6 +63,16 @@ npm run preview
 
 The production output is written to `dist/`.
 
+## Microsoft Store package
+
+The Windows x64 desktop build bundles the editor and keeps projects in its own local storage. To move an existing browser project into the Windows app, export the native `.spproj` file from the browser and import it in the desktop app.
+
+On Windows with Node.js 24, run `npm ci` and `npm run build`, then set `STORE_IDENTITY_NAME`, `STORE_PUBLISHER`, and `STORE_PUBLISHER_DISPLAY_NAME` to the values from the app's **Product identity** page in Microsoft Partner Center. Set `STORE_DISPLAY_NAME` if the reserved name differs from Screenwriter Studio. Set `STORE_PACKAGE_VERSION` to a higher version when updating an existing listing. The first build uses `1.0.0.0` by default.
+
+Run `node build-windows-store.cjs` to create the `.appx` in `dist/windows`. The **Windows Store build** workflow can also generate the same package once the workflow is on the default branch. Enter the Partner Center values when starting it. Upload the `.appx` itself in Partner Center, where Microsoft signs the package for Store distribution.
+
+For a Windows launch check, run `node build-windows-store.cjs --preview` after the web build and open `dist/windows/win-unpacked/ScreenwriterStudio.exe`.
+
 ## Keyboard shortcuts
 
 - `Ctrl/Cmd+S` save now
