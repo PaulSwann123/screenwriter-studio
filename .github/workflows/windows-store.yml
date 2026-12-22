@@ -37,11 +37,11 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 20
     env:
-      STORE_IDENTITY_NAME: ${{ inputs.identity_name }}
-      STORE_PUBLISHER: ${{ inputs.publisher }}
-      STORE_PUBLISHER_DISPLAY_NAME: ${{ inputs.publisher_display_name }}
-      STORE_DISPLAY_NAME: ${{ inputs.display_name }}
-      STORE_PACKAGE_VERSION: ${{ inputs.package_version }}
+      STORE_IDENTITY_NAME: ${{ inputs.identity_name || 'ScreenwriterStudio.BuildCheck' }}
+      STORE_PUBLISHER: ${{ inputs.publisher || 'CN=Screenwriter Studio Build Check' }}
+      STORE_PUBLISHER_DISPLAY_NAME: ${{ inputs.publisher_display_name || 'Screenwriter Studio Build Check' }}
+      STORE_DISPLAY_NAME: ${{ inputs.display_name || 'Screenwriter Studio' }}
+      STORE_PACKAGE_VERSION: ${{ inputs.package_version || '1.0.0.0' }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -54,14 +54,8 @@ jobs:
       - run: npm run lint
       - run: npm test
       - run: npm run build
-      - name: Build Windows x64
-        shell: pwsh
-        run: |
-          if ($env:STORE_IDENTITY_NAME) {
-            node build-windows-store.cjs
-          } else {
-            node build-windows-store.cjs --preview
-          }
+      - name: Build Windows x64 AppX
+        run: node build-windows-store.cjs
       - name: Launch the packaged executable
         shell: pwsh
         run: |
@@ -81,7 +75,6 @@ jobs:
             if (!$app.HasExited) { Stop-Process -Id $app.Id }
           }
       - name: Verify the AppX identity and launch target
-        if: github.event_name == 'workflow_dispatch'
         shell: pwsh
         run: |
           $file = Get-ChildItem 'dist/windows/*.appx' | Select-Object -First 1
