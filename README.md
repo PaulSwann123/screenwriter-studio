@@ -25,7 +25,7 @@ A local-first, browser-based professional screenwriting workspace built with Rea
 
 ## Requirements
 
-- Node.js 20 or newer
+- Node.js 22.12 or newer
 - npm 10 or newer
 
 ## Setup
@@ -62,6 +62,24 @@ npm run preview
 ```
 
 The production output is written to `dist/`.
+
+## Windows desktop package
+
+Run the desktop build locally:
+
+```bash
+npm run desktop
+```
+
+Create the portable Win32 x64 package:
+
+```bash
+npm run dist:win
+```
+
+The package is written to `release/` as a ZIP file with a matching SHA-256 checksum. Users can extract the ZIP and run `Screenwriter Studio.exe` inside the extracted folder. Desktop projects remain local and are stored by Electron rather than uploaded to a service.
+
+Browser and desktop storage are separate because they use different local application origins. Existing browser projects can be moved to the desktop application with the native `.spproj` export/import format.
 
 ## Keyboard shortcuts
 

@@ -8,7 +8,9 @@
     "build": "tsc -b && vite build",
     "preview": "vite preview",
     "lint": "oxlint",
-    "test": "tsx test-logic.ts"
+    "test": "tsx test-logic.ts",
+    "desktop": "npm run build && node scripts/run-electron.mjs",
+    "dist:win": "npm run build && node scripts/package-win32.mjs"
   },
   "dependencies": {
     "@tailwindcss/vite": "^4.3.5",
@@ -23,9 +25,12 @@
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.1",
+    "electron": "45.7.0",
     "oxlint": "^1.97.0",
+    "rcedit": "5.0.2",
     "tsx": "^4.21.0",
     "typescript": "~7.0.2",
     "vite": "^8.4.3"
-  }
+  },
+  "main": "electron/main.cjs"
 }
