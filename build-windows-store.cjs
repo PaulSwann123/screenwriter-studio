@@ -80,14 +80,14 @@ async function buildWindows() {
     ]);
 
     await build({
-      projectDir: __dirname,
+      projectDir: appDir,
       targets: Platform.WINDOWS.createTarget(preview ? 'dir' : 'appx', Arch.x64),
       publish: 'never',
       config: {
         appId: 'com.paulswann.screenwriterstudio',
         productName,
         electronVersion,
-        directories: { app: appDir, buildResources: resources, output },
+        directories: { buildResources: resources, output },
         win: {
           executableName: 'ScreenwriterStudio',
           signExecutable: false,
