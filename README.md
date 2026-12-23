@@ -89,6 +89,34 @@ Both packages are written to `release/` with matching SHA-256 checksums. Users c
 
 Browser and desktop storage are separate because they use different local application origins. Existing browser projects can be moved to the desktop application with the native `.spproj` export/import format.
 
+## Microsoft Store MSIX package
+
+The MSIX build requires Windows and the Windows SDK `makeappx.exe`/`makepri.exe` tools. The build first looks for the pinned SDK tools in `.build-tools/Microsoft.Windows.SDK.BuildTools/` and then in the standard Windows Kits installation directory.
+
+Validate the packaging pipeline with a temporary test identity:
+
+```powershell
+npm run msix:test
+```
+
+The temporary package is only a structural validation artifact and cannot be submitted as the Store product. For the real package, copy the exact identity values from **Partner Center → Product management → Product identity**, then run:
+
+```powershell
+$env:MSIX_IDENTITY_NAME="12345Publisher.ReservedAppName"
+$env:MSIX_PUBLISHER="CN=00000000-0000-0000-0000-000000000000"
+$env:MSIX_PUBLISHER_DISPLAY_NAME="Publisher display name"
+$env:MSIX_DISPLAY_NAME="Reserved app name"
+npm run msix:win
+```
+
+The generated unsigned `.msix`, checksum, and build receipt are written to `release/`. Do not sign the package before Store submission; Partner Center signs it during publication. The default package version is `1.0.0.0`, satisfying the Store requirement that the revision component is zero.
+
+Regenerate the required tile assets after changing `build/icon.png`:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts/generate-store-assets.ps1
+```
+
 ## Keyboard shortcuts
 
 - `Ctrl/Cmd+S` save now

@@ -13,6 +13,7 @@ const folderName = 'ScreenwriterStudio-win32-x64';
 const outputDir = path.join(releaseDir, folderName);
 const electronDist = path.join(root, 'node_modules', 'electron', 'dist');
 const electronExe = path.join(electronDist, 'electron.exe');
+const skipZip = process.argv.includes('--no-zip');
 
 if (!fs.existsSync(electronExe)) {
   throw new Error('The Electron Windows runtime is missing. Run "npm rebuild electron" and try again.');
@@ -58,18 +59,22 @@ fs.writeFileSync(
   ) + '\n',
 );
 
-const zipName = `screenwriter-studio-${version}-win32-x64-portable.zip`;
-const zipPath = path.join(releaseDir, zipName);
-fs.rmSync(zipPath, { force: true });
+if (!skipZip) {
+  const zipName = `screenwriter-studio-${version}-win32-x64-portable.zip`;
+  const zipPath = path.join(releaseDir, zipName);
+  fs.rmSync(zipPath, { force: true });
 
-const systemTar = path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'tar.exe');
-execFileSync(systemTar, ['-a', '-cf', zipPath, '-C', releaseDir, folderName], { stdio: 'inherit' });
+  const systemTar = path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'tar.exe');
+  execFileSync(systemTar, ['-a', '-cf', zipPath, '-C', releaseDir, folderName], { stdio: 'inherit' });
 
-const zipBytes = fs.readFileSync(zipPath);
-const hash = crypto.createHash('sha256').update(zipBytes).digest('hex');
-const hashPath = `${zipPath}.sha256`;
-fs.writeFileSync(hashPath, `${hash}  ${zipName}\n`);
+  const zipBytes = fs.readFileSync(zipPath);
+  const hash = crypto.createHash('sha256').update(zipBytes).digest('hex');
+  const hashPath = `${zipPath}.sha256`;
+  fs.writeFileSync(hashPath, `${hash}  ${zipName}\n`);
 
-console.log(`Created ${zipPath}`);
-console.log(`SHA256 ${hash}`);
-console.log(`Size ${(zipBytes.length / 1024 / 1024).toFixed(1)} MB`);
+  console.log(`Created ${zipPath}`);
+  console.log(`SHA256 ${hash}`);
+  console.log(`Size ${(zipBytes.length / 1024 / 1024).toFixed(1)} MB`);
+} else {
+  console.log(`Created ${outputDir}`);
+}

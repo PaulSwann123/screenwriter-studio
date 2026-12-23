@@ -11,10 +11,10 @@ const localAppData = process.env.LOCALAPPDATA || '';
 const candidates = [
   process.env.ISCC,
   path.join(root, '.build-tools', 'InnoSetup7', 'ISCC.exe'),
-  'C:\Program Files\Inno Setup 7\ISCC.exe',
-  'C:\Program Files (x86)\Inno Setup 7\ISCC.exe',
+  'C:\\Program Files\\Inno Setup 7\\ISCC.exe',
+  'C:\\Program Files (x86)\\Inno Setup 7\\ISCC.exe',
   localAppData ? path.join(localAppData, 'Programs', 'Inno Setup 7', 'ISCC.exe') : '',
-  'C:\Program Files (x86)\Inno Setup 6\ISCC.exe',
+  'C:\\Program Files (x86)\\Inno Setup 6\\ISCC.exe',
 ].filter(Boolean);
 
 const iscc = candidates.find((candidate) => fs.existsSync(candidate));

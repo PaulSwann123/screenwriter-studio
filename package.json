@@ -11,7 +11,9 @@
     "test": "tsx test-logic.ts",
     "desktop": "npm run build && node scripts/run-electron.mjs",
     "dist:win": "npm run build && node scripts/package-win32.mjs",
-    "installer:win": "npm run dist:win && node scripts/build-win32-installer.mjs"
+    "installer:win": "npm run dist:win && node scripts/build-win32-installer.mjs",
+    "msix:win": "npm run build && node scripts/ensure-msix-tools.mjs && node scripts/package-win32.mjs --no-zip && node scripts/build-msix.mjs",
+    "msix:test": "npm run build && node scripts/ensure-msix-tools.mjs && node scripts/package-win32.mjs --no-zip && node scripts/build-msix.mjs --test-identity"
   },
   "dependencies": {
     "@tailwindcss/vite": "^4.3.5",
