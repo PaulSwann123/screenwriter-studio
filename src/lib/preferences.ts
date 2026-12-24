@@ -1,7 +1,10 @@
+import { LANGUAGES, type LanguagePreference } from './translations';
+
 export type ThemeMode = 'light' | 'dark' | 'system';
 
 export interface AppPreferences {
   themeMode: ThemeMode;
+  language: LanguagePreference;
   highContrast: boolean;
   reducedMotion: boolean;
   legibleFont: boolean;
@@ -13,6 +16,7 @@ const LEGACY_THEME_KEY = 'screenwriter-theme-v2';
 
 export const defaultPreferences: AppPreferences = {
   themeMode: 'light',
+  language: 'system',
   highContrast: false,
   reducedMotion: false,
   legibleFont: false,
@@ -21,6 +25,10 @@ export const defaultPreferences: AppPreferences = {
 
 function validTheme(value: unknown): ThemeMode {
   return value === 'dark' || value === 'system' ? value : 'light';
+}
+
+function validLanguage(value: unknown): LanguagePreference {
+  return value === 'system' || LANGUAGES.some((language) => language.code === value) ? value as LanguagePreference : 'system';
 }
 
 function validScale(value: unknown): number {
@@ -36,6 +44,7 @@ export function loadPreferences(): AppPreferences {
       const parsed = JSON.parse(raw) as Partial<AppPreferences>;
       return {
         themeMode: validTheme(parsed.themeMode),
+        language: validLanguage(parsed.language),
         highContrast: parsed.highContrast === true,
         reducedMotion: parsed.reducedMotion === true,
         legibleFont: parsed.legibleFont === true,

@@ -29,6 +29,7 @@ import {
 import type { Project } from './src/types';
 import { deserializeProject, serializeProject } from './src/lib/storage';
 import { printableDocument } from './src/lib/export';
+import { languageDirection, translate } from './src/lib/translations';
 
 function test(name: string, fn: () => void) {
   try {
@@ -329,6 +330,21 @@ test('locked scenes cannot be moved, deleted, split, or merged', () => {
   assert.equal(mergeSceneWithNext(project, first.id), project);
   assert.equal(scenesInOrder(project.tree).length, 2);
   assert.ok(findNode(project.tree, second.id));
+});
+
+test('interface translations cover major languages and interpolate variables', () => {
+  assert.equal(translate('es', 'Settings'), 'Configuración');
+  assert.equal(translate('zh', 'Settings'), '设置');
+  assert.equal(translate('ja', 'Save'), '保存');
+  assert.equal(translate('ru', 'Open'), 'Открыть');
+  assert.equal(translate('ar', 'Export'), 'تصدير');
+  assert.equal(translate('fr', 'Restore "{name}"? The current state will remain available through undo.', { name: 'Draft A' }), 'Restore "Draft A"? The current state will remain available through undo.');
+});
+
+test('interface translation fallback and text direction are safe', () => {
+  assert.equal(translate('de', 'A missing translation key'), 'A missing translation key');
+  assert.equal(languageDirection('ar'), 'rtl');
+  assert.equal(languageDirection('zh'), 'ltr');
 });
 
 console.log('All screenplay logic tests passed.');

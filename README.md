@@ -22,6 +22,7 @@ A local-first, browser-based professional screenwriting workspace built with Rea
 - Editor-only colours, guides, notes, collapse state, and planning metadata excluded from standard professional exports
 - Light, dark, and system themes; resizable/collapsible sidebars; focus and fullscreen modes
 - Persistent settings for appearance, accessibility, project metadata, paper/formatting presets, editor scale and spacing, hierarchy levels, exports, writing goals, and Enter-key behaviour
+- Built-in interface localization for 16 major languages, including right-to-left Arabic layout, browser-language detection, local language persistence, and English fallback for untranslated advanced strings
 
 ## Requirements
 
@@ -157,6 +158,7 @@ Core source files:
 - `src/components/Inspector.tsx` — scene properties, notes, statistics, and checks
 - `src/components/SceneForm.tsx` — compact new-scene autofill form
 - `src/components/SettingsModal.tsx` and `src/lib/preferences.ts` — application and project settings
+- `src/lib/i18n.tsx` and `src/lib/translations.ts` — interface language selection, translation lookup, fallback, interpolation, and text direction
 
 ## Export notes
 

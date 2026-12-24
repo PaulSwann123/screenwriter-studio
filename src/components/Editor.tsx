@@ -18,6 +18,7 @@ import Inspector from './Inspector';
 import SceneForm, { type SceneFormValues } from './SceneForm';
 import SettingsModal from './SettingsModal';
 import type { AppPreferences } from '../lib/preferences';
+import { useTranslation } from '../lib/i18n';
 
 interface EditorProps {
   initialProject: Project;
@@ -31,6 +32,21 @@ type MenuState = { x: number; y: number; kind: 'node' | 'element' | 'insert' | '
 type SlashState = { x: number; y: number; query: string; sceneId: string; elementId: string; selected: number } | null;
 
 const SAVE_IDLE_MS = 650;
+const SCENE_STATUS_LABELS = {
+  outline: 'Outline',
+  draft: 'Draft',
+  revision: 'Revision',
+  locked: 'Locked',
+  complete: 'Complete',
+} as const;
+const STRUCTURAL_KIND_LABELS: Record<StructuralKind, string> = {
+  act: 'Act',
+  chapter: 'Chapter',
+  sequence: 'Sequence',
+  scene: 'Scene',
+  subscene: 'Subscene',
+  section: 'Section',
+};
 
 function finalizeProject(project: Project): Project {
   renumber(project);
@@ -95,6 +111,7 @@ function escapeRegExp(value: string): string {
 }
 
 export default function Editor({ initialProject, onSave, onBack, preferences, onPreferencesChange }: EditorProps) {
+  const { t } = useTranslation();
   const [project, setProject] = useState<Project>(() => cloneProject(initialProject));
   const projectRef = useRef<Project>(cloneProject(initialProject));
   const [activeSceneId, setActiveSceneId] = useState<string | null>(() => firstScene(initialProject)?.id ?? null);
@@ -513,7 +530,7 @@ export default function Editor({ initialProject, onSave, onBack, preferences, on
     const textarea = document.querySelector<HTMLTextAreaElement>(`textarea[data-element-id="${activeElement.id}"]`);
     const selected = textarea && textarea.selectionEnd > textarea.selectionStart ? textarea.value.slice(textarea.selectionStart, textarea.selectionEnd) : activeElement.text;
     if (!selected.trim()) return;
-    const name = window.prompt('Template name:', 'Custom template');
+    const name = window.prompt(t('Template name:'), t('Custom template'));
     if (!name) return;
     const command = `/${name.toLowerCase().replace(/[^a-z0-9]+/g, '').slice(0, 24) || 'template'}`;
     commit((p) => ({
@@ -528,7 +545,7 @@ export default function Editor({ initialProject, onSave, onBack, preferences, on
   const exportAs = useCallback((kind: 'pdf' | 'fountain' | 'txt' | 'html' | 'project') => {
     const unfinished = validateProject(project).filter((warning) => warning.message.includes('unfinished placeholder'));
     if (unfinished.length && kind !== 'project') {
-      const proceed = window.confirm(`${unfinished.length} unfinished placeholder field${unfinished.length === 1 ? '' : 's'} remain. They will be visible in this export. Continue anyway?`);
+      const proceed = window.confirm(t('{count} unfinished placeholder fields remain. They will be visible in this export. Continue anyway?', { count: unfinished.length }));
       if (!proceed) return;
     }
     const base = project.title.replace(/[^\w-]+/g, '-').replace(/^-|-$/g, '') || 'screenplay';
@@ -548,7 +565,7 @@ export default function Editor({ initialProject, onSave, onBack, preferences, on
   }, [project.id]);
 
   const restoreSnapshot = useCallback((snapshot: Snapshot) => {
-    if (!window.confirm(`Restore "${snapshot.name}"? The current state will remain available through undo.`)) return;
+    if (!window.confirm(t('Restore "{name}"? The current state will remain available through undo.', { name: snapshot.name }))) return;
     const restored = finalizeProject(cloneProject(snapshot.data));
     setUndoStack([...undoStack.slice(-79), cloneProject(projectRef.current)]);
     setRedoStack([]);
@@ -674,8 +691,8 @@ export default function Editor({ initialProject, onSave, onBack, preferences, on
     return (
       <div className={`element-row ${activeElementId === element.id ? 'active-element' : ''}`} key={element.id}>
         <div className="element-gutter">
-          <button className="icon-btn" title="Insert below" onClick={(e) => setMenu({ x: e.clientX, y: e.clientY, kind: 'insert', sceneId, elementId: element.id })}><Plus size={13} /></button>
-          <button className="icon-btn" title="Element menu" onClick={(e) => setMenu({ x: e.clientX, y: e.clientY, kind: 'element', sceneId, elementId: element.id })}><MoreHorizontal size={13} /></button>
+          <button className="icon-btn" title={t('Insert below')} onClick={(e) => setMenu({ x: e.clientX, y: e.clientY, kind: 'insert', sceneId, elementId: element.id })}><Plus size={13} /></button>
+          <button className="icon-btn" title={t('Element menu')} onClick={(e) => setMenu({ x: e.clientX, y: e.clientY, kind: 'element', sceneId, elementId: element.id })}><MoreHorizontal size={13} /></button>
         </div>
         <div className="element-wrap">
           <textarea
@@ -685,7 +702,7 @@ export default function Editor({ initialProject, onSave, onBack, preferences, on
             rows={1}
             ref={(el) => autoSize(el)}
             readOnly={sceneLocked}
-            placeholder={element.type === 'page-break' ? 'Page break' : ELEMENT_LABELS[element.type]}
+            placeholder={element.type === 'page-break' ? t('Page break') : t(ELEMENT_LABELS[element.type])}
             onFocus={(e) => { setActiveSceneId(sceneId); setActiveElementId(element.id); autoSize(e.currentTarget); }}
             onContextMenu={(e) => { e.preventDefault(); setActiveSceneId(sceneId); setActiveElementId(element.id); setMenu({ x: e.clientX, y: e.clientY, kind: 'element', sceneId, elementId: element.id }); }}
             onChange={(e) => {
@@ -724,7 +741,7 @@ export default function Editor({ initialProject, onSave, onBack, preferences, on
               ))}
               {['(V.O.)', '(O.S.)', '(O.C.)', "(CONT'D)", '(FILTERED)'].map((ext) => (
                 <button key={ext} className="menu-item" onMouseDown={(e) => { e.preventDefault(); updateElementText(sceneId, element, `${cleanCharacterName(element.text)} ${ext}`); }}>
-                  <Zap size={13} /> Add extension {ext}
+                  <Zap size={13} /> {t('Add extension')} {ext}
                 </button>
               ))}
             </div>
@@ -746,12 +763,12 @@ export default function Editor({ initialProject, onSave, onBack, preferences, on
           <div className="scene-collapsed-title">
             <button className="icon-btn" onClick={(e) => { e.stopPropagation(); toggleNode(node.id); }}><ChevronRight size={15} /></button>
             <GripVertical size={14} className="drag-handle" />
-            <span>{scene.number}. {scene.title || scene.location || 'Untitled scene'}</span>
-            <span className="kbd">{scene.status}</span>
+            <span>{scene.number}. {scene.title || scene.location || t('Untitled scene')}</span>
+            <span className="kbd">{t(SCENE_STATUS_LABELS[scene.status])}</span>
           </div>
           <div className="scene-heading-preview" style={{ margin: '5px 0' }}>{scene.elements.find((e) => e.type === 'scene-heading')?.text}</div>
           {scene.summary && <div className="small muted">{scene.summary}</div>}
-          <div className="scene-collapsed-meta"><span>{scene.estimatedDuration} min</span><span>{hiddenCount} hidden elements</span><span>{scene.characters.length} characters</span>{scene.bookmarked && <span><Bookmark size={11} style={{ verticalAlign: -1 }} /> bookmarked</span>}</div>
+          <div className="scene-collapsed-meta"><span>{scene.estimatedDuration} {t('min')}</span><span>{hiddenCount} {t('hidden elements')}</span><span>{scene.characters.length} {t('characters')}</span>{scene.bookmarked && <span><Bookmark size={11} style={{ verticalAlign: -1 }} /> {t('bookmarked')}</span>}</div>
         </div>
       );
     }
@@ -765,8 +782,8 @@ export default function Editor({ initialProject, onSave, onBack, preferences, on
           <span className="scene-heading-preview">{scene.elements.find((e) => e.type === 'scene-heading')?.text}</span>
           <span className="tree-meta">{scene.estimatedDuration}m</span>
           <div className="node-actions">
-            <button className="icon-btn" title="Insert template" onClick={(e) => { e.stopPropagation(); setMenu({ x: e.clientX, y: e.clientY, kind: 'template', sceneId: node.id, elementId: scene.elements.at(-1)?.id }); }}><Plus size={14} /></button>
-            <button className="icon-btn" title="Scene menu" onClick={(e) => { e.stopPropagation(); setMenu({ x: e.clientX, y: e.clientY, kind: 'node', nodeId: node.id }); }}><MoreHorizontal size={14} /></button>
+            <button className="icon-btn" title={t('Insert template')} onClick={(e) => { e.stopPropagation(); setMenu({ x: e.clientX, y: e.clientY, kind: 'template', sceneId: node.id, elementId: scene.elements.at(-1)?.id }); }}><Plus size={14} /></button>
+            <button className="icon-btn" title={t('Scene menu')} onClick={(e) => { e.stopPropagation(); setMenu({ x: e.clientX, y: e.clientY, kind: 'node', nodeId: node.id }); }}><MoreHorizontal size={14} /></button>
           </div>
         </div>
         <div style={{ paddingLeft: depth ? 8 : 0 }}>
@@ -787,13 +804,13 @@ export default function Editor({ initialProject, onSave, onBack, preferences, on
         <div className={`node-header ${activeLine ? 'active-line' : ''}`} {...nodeDragProps(node.id)} style={{ '--node-color': node.color } as CSSProperties} onContextMenu={(e) => { e.preventDefault(); setMenu({ x: e.clientX, y: e.clientY, kind: 'node', nodeId: node.id }); }}>
           <button className="icon-btn" onClick={() => toggleNode(node.id)}>{node.collapsed ? <ChevronRight size={15} /> : <ChevronDown size={15} />}</button>
           <GripVertical size={14} className="drag-handle" />
-          <span className="node-kind" style={{ color: node.color }}>{node.kind} {node.number}</span>
+          <span className="node-kind" style={{ color: node.color }}>{t(STRUCTURAL_KIND_LABELS[node.kind])} {node.number}</span>
           <input className={`node-title-input ${project.settings.syntaxHighlighting ? `syntax-${node.kind}` : ''}`} value={node.title} readOnly={node.locked} onChange={(e) => updateNodeTitle(node.id, e.target.value)} />
           {node.bookmarked && <Bookmark size={13} fill="currentColor" />}
           {node.locked && <Lock size={13} />}
           <div className="node-actions">
-            <button className="icon-btn" title="New scene in this section" onClick={(e) => { e.stopPropagation(); openSceneForm(node.id); }}><Plus size={14} /></button>
-            <button className="icon-btn" title="Section menu" onClick={(e) => { e.stopPropagation(); setMenu({ x: e.clientX, y: e.clientY, kind: 'node', nodeId: node.id }); }}><MoreHorizontal size={14} /></button>
+            <button className="icon-btn" title={t('New scene in this section')} onClick={(e) => { e.stopPropagation(); openSceneForm(node.id); }}><Plus size={14} /></button>
+            <button className="icon-btn" title={t('Section menu')} onClick={(e) => { e.stopPropagation(); setMenu({ x: e.clientX, y: e.clientY, kind: 'node', nodeId: node.id }); }}><MoreHorizontal size={14} /></button>
           </div>
         </div>
         {!node.collapsed && node.description && <div className="small muted" style={{ margin: '0 0 6px 36px', fontFamily: 'var(--font-ui)' }}>{node.description}</div>}
@@ -852,27 +869,27 @@ export default function Editor({ initialProject, onSave, onBack, preferences, on
   return (
     <div className={`app-shell ${focusMode ? 'focus-mode' : ''}`}>
       <div className="topbar">
-        <button className="icon-btn optional" onClick={onBack} title="Back to dashboard"><ArrowLeft size={17} /></button>
+        <button className="icon-btn optional" onClick={onBack} title={t('Back to dashboard')}><ArrowLeft size={17} /></button>
         <div className="brand optional"><span className="brand-mark">S</span><span style={{ maxWidth: 220, overflow: 'hidden', textOverflow: 'ellipsis' }}>{project.title}</span></div>
         <div className="toolbar-group optional">
-          <button className="icon-btn" onClick={undo} disabled={!undoStack.length} title="Undo (Ctrl+Z)"><Undo2 size={16} /></button>
-          <button className="icon-btn" onClick={redo} disabled={!redoStack.length} title="Redo (Ctrl+Y)"><Redo2 size={16} /></button>
-          <button className="icon-btn" onClick={explicitSave} title="Save (Ctrl+S)"><Save size={16} /></button>
-          <button className="icon-btn" onClick={openSnapshots} title="Restore saved draft"><History size={16} /></button>
+          <button className="icon-btn" onClick={undo} disabled={!undoStack.length} title={`${t('Undo')} (Ctrl+Z)`}><Undo2 size={16} /></button>
+          <button className="icon-btn" onClick={redo} disabled={!redoStack.length} title={`${t('Redo')} (Ctrl+Y)`}><Redo2 size={16} /></button>
+          <button className="icon-btn" onClick={explicitSave} title={`${t('Save')} (Ctrl+S)`}><Save size={16} /></button>
+          <button className="icon-btn" onClick={openSnapshots} title={t('Restore saved draft')}><History size={16} /></button>
         </div>
         <div className="toolbar-group optional">
-          <button className="tool-btn" onClick={() => openSceneForm()}><Plus size={14} /> Scene <span className="kbd">Ctrl+Shift+Enter</span></button>
-          <button className="tool-btn" onClick={(e) => setMenu({ x: e.clientX, y: e.clientY, kind: 'template', sceneId: activeSceneId ?? undefined, elementId: activeElementId ?? undefined })}><Layers size={14} /> Template</button>
+          <button className="tool-btn" onClick={() => openSceneForm()}><Plus size={14} /> {t('Scene')} <span className="kbd">Ctrl+Shift+Enter</span></button>
+          <button className="tool-btn" onClick={(e) => setMenu({ x: e.clientX, y: e.clientY, kind: 'template', sceneId: activeSceneId ?? undefined, elementId: activeElementId ?? undefined })}><Layers size={14} /> {t('Template')}</button>
           <select className="select" style={{ width: 150, height: 32, padding: '4px 8px' }} value={activeElement?.type ?? 'action'} onChange={(e) => setElementType(e.target.value as ElementType)} disabled={!activeElement}>
-            {Object.entries(ELEMENT_LABELS).map(([type, label]) => <option key={type} value={type}>{label}</option>)}
+            {Object.entries(ELEMENT_LABELS).map(([type, label]) => <option key={type} value={type}>{t(label)}</option>)}
           </select>
         </div>
         <div className="toolbar-group optional">
-          <button className="icon-btn" onClick={() => collapseAll(true)} title="Collapse all scenes"><ChevronsDownUp size={16} /></button>
-          <button className="icon-btn" onClick={() => collapseAll(false)} title="Expand all scenes"><ChevronsUpDown size={16} /></button>
-          <button className={`icon-btn ${viewMode === 'pages' ? 'active' : ''}`} onClick={() => setViewMode(viewMode === 'pages' ? 'continuous' : 'pages')} title="Toggle paginated preview"><FileText size={16} /></button>
-          <button className={`icon-btn ${project.settings.syntaxHighlighting ? 'active' : ''}`} onClick={() => commit((p) => ({ ...p, settings: { ...p.settings, syntaxHighlighting: !p.settings.syntaxHighlighting } }))} title="Syntax highlighting"><Highlighter size={16} /></button>
-          <button className={`icon-btn ${hideCompleted ? 'active' : ''}`} onClick={() => setHideCompleted((v) => !v)} title="Hide completed scenes"><EyeOff size={16} /></button>
+          <button className="icon-btn" onClick={() => collapseAll(true)} title={t('Collapse all scenes')}><ChevronsDownUp size={16} /></button>
+          <button className="icon-btn" onClick={() => collapseAll(false)} title={t('Expand all scenes')}><ChevronsUpDown size={16} /></button>
+          <button className={`icon-btn ${viewMode === 'pages' ? 'active' : ''}`} onClick={() => setViewMode(viewMode === 'pages' ? 'continuous' : 'pages')} title={t('Toggle paginated preview')}><FileText size={16} /></button>
+          <button className={`icon-btn ${project.settings.syntaxHighlighting ? 'active' : ''}`} onClick={() => commit((p) => ({ ...p, settings: { ...p.settings, syntaxHighlighting: !p.settings.syntaxHighlighting } }))} title={t('Syntax highlighting')}><Highlighter size={16} /></button>
+          <button className={`icon-btn ${hideCompleted ? 'active' : ''}`} onClick={() => setHideCompleted((v) => !v)} title={t('Hide completed scenes')}><EyeOff size={16} /></button>
         </div>
         <div className="spacer" />
         <div className="toolbar-group">
@@ -881,17 +898,17 @@ export default function Editor({ initialProject, onSave, onBack, preferences, on
           <button className="icon-btn" onClick={() => setZoom((z) => Math.min(160, z + 10))}><Plus size={14} /></button>
         </div>
         <div className="toolbar-group">
-          <button className={`icon-btn ${focusMode ? 'active' : ''}`} onClick={() => setFocusMode((v) => !v)} title="Focus mode (Ctrl+Shift+F)"><Focus size={16} /></button>
-          <button className="icon-btn" onClick={() => document.fullscreenElement ? closeFullscreen() : void document.documentElement.requestFullscreen()} title="Distraction-free fullscreen"><Fullscreen size={16} /></button>
-          <button className="icon-btn" onClick={() => setSettingsOpen(true)} title="Application and project settings"><Settings2 size={16} /></button>
-          <button className="tool-btn" onClick={(e) => setMenu({ x: e.clientX, y: e.clientY, kind: 'export' })}><Download size={14} /> Export</button>
+          <button className={`icon-btn ${focusMode ? 'active' : ''}`} onClick={() => setFocusMode((v) => !v)} title={`${t('Focus mode')} (Ctrl+Shift+F)`}><Focus size={16} /></button>
+          <button className="icon-btn" onClick={() => document.fullscreenElement ? closeFullscreen() : void document.documentElement.requestFullscreen()} title={t('Distraction-free fullscreen')}><Fullscreen size={16} /></button>
+          <button className="icon-btn" onClick={() => setSettingsOpen(true)} title={t('Application and project settings')}><Settings2 size={16} /></button>
+          <button className="tool-btn" onClick={(e) => setMenu({ x: e.clientX, y: e.clientY, kind: 'export' })}><Download size={14} /> {t('Export')}</button>
         </div>
       </div>
 
       <div className="main-layout">
         {!leftCollapsed && (
           <aside className="sidebar left" style={{ width: leftWidth }}>
-            <div className="sidebar-header"><span>Project explorer</span><button className="icon-btn" onClick={() => setLeftCollapsed(true)}><X size={14} /></button></div>
+            <div className="sidebar-header"><span>{t('Project explorer')}</span><button className="icon-btn" onClick={() => setLeftCollapsed(true)}><X size={14} /></button></div>
             <div className="sidebar-content">
               <Explorer
                 project={project}
@@ -919,24 +936,24 @@ export default function Editor({ initialProject, onSave, onBack, preferences, on
               <input
                 className="input"
                 style={{ maxWidth: 260 }}
-                placeholder="Find in screenplay"
+                placeholder={t('Find in screenplay')}
                 value={findQuery}
                 autoFocus
                 onChange={(e) => { setFindQuery(e.target.value); setFindIndex(0); }}
                 onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); goToMatch(findIndex + (e.shiftKey ? -1 : 1)); } }}
               />
               <span className="small muted" style={{ minWidth: 58 }}>{findMatches.length ? `${Math.min(findIndex + 1, findMatches.length)} of ${findMatches.length}` : '0 of 0'}</span>
-              <button className="icon-btn" onClick={() => goToMatch(findIndex - 1)} disabled={!findMatches.length} title="Previous match"><ChevronRight size={15} style={{ transform: 'rotate(90deg)' }} /></button>
-              <button className="icon-btn" onClick={() => goToMatch(findIndex + 1)} disabled={!findMatches.length} title="Next match"><ChevronDown size={15} /></button>
-              <button className={`tool-btn ${showReplace ? 'active' : ''}`} onClick={() => setShowReplace((v) => !v)}>Replace</button>
+              <button className="icon-btn" onClick={() => goToMatch(findIndex - 1)} disabled={!findMatches.length} title={t('Previous match')}><ChevronRight size={15} style={{ transform: 'rotate(90deg)' }} /></button>
+              <button className="icon-btn" onClick={() => goToMatch(findIndex + 1)} disabled={!findMatches.length} title={t('Next match')}><ChevronDown size={15} /></button>
+              <button className={`tool-btn ${showReplace ? 'active' : ''}`} onClick={() => setShowReplace((v) => !v)}>{t('Replace')}</button>
               {showReplace && (
                 <>
-                  <input className="input" style={{ maxWidth: 220 }} placeholder="Replace with" value={replaceQuery} onChange={(e) => setReplaceQuery(e.target.value)} />
-                  <button className="btn small" onClick={replaceCurrentMatch} disabled={!findMatches.length}>Replace</button>
-                  <button className="btn small" onClick={replaceAllMatches} disabled={!findMatches.length}>All</button>
+                  <input className="input" style={{ maxWidth: 220 }} placeholder={t('Replace with')} value={replaceQuery} onChange={(e) => setReplaceQuery(e.target.value)} />
+                  <button className="btn small" onClick={replaceCurrentMatch} disabled={!findMatches.length}>{t('Replace')}</button>
+                  <button className="btn small" onClick={replaceAllMatches} disabled={!findMatches.length}>{t('All')}</button>
                 </>
               )}
-              <button className="icon-btn" onClick={() => setFindOpen(false)} title="Close find"><X size={15} /></button>
+              <button className="icon-btn" onClick={() => setFindOpen(false)} title={t('Close find')}><X size={15} /></button>
             </div>
           )}
           <div className="editor-scroll" style={{ '--font-scale': (project.settings.fontScale * zoom / 100).toString(), '--line-height': project.settings.lineSpacing.toString() } as CSSProperties}>
@@ -944,18 +961,18 @@ export default function Editor({ initialProject, onSave, onBack, preferences, on
               <div className="editor-page continuous">
                 <div style={{ fontFamily: 'var(--font-ui)', marginBottom: 20, display: 'flex', alignItems: 'center', gap: 8, color: 'var(--muted)' }}>
                   <Search size={14} />
-                  <span className="small">Type <span className="kbd">/</span> at the start of an empty paragraph for templates. Press <span className="kbd">Tab</span> to cycle elements or move through placeholders.</span>
+                  <span className="small">{t('Type')} <span className="kbd">/</span> {t('at the start of an empty paragraph for templates. Press')} <span className="kbd">Tab</span> {t('to cycle elements or move through placeholders.')}</span>
                 </div>
                 {sceneFormOpen && <SceneForm project={project} initialParentId={sceneFormParentId} onCancel={() => setSceneFormOpen(false)} onCreate={createSceneFromForm} />}
-                {focusSceneId && <div className="scene-form" style={{ display: 'flex', alignItems: 'center', gap: 8 }}><Target size={15} /><span style={{ flex: 1 }}>Focusing on one scene. Structure is preserved in the project.</span><button className="btn small" onClick={() => setFocusSceneId(null)}>Show full screenplay</button></div>}
+                {focusSceneId && <div className="scene-form" style={{ display: 'flex', alignItems: 'center', gap: 8 }}><Target size={15} /><span style={{ flex: 1 }}>{t('Focusing on one scene. Structure is preserved in the project.')}</span><button className="btn small" onClick={() => setFocusSceneId(null)}>{t('Show full screenplay')}</button></div>}
                 {(focusSceneId ? [findNode(project.tree, focusSceneId)].filter(Boolean) as StructureNode[] : project.tree).map((node) => renderNode(node))}
-                {!project.tree.length && <div className="empty-state"><FileText size={38} /><p>This screenplay has no scenes.</p><button className="btn primary" onClick={() => openSceneForm()}><Plus size={15} /> Create scene</button></div>}
+                {!project.tree.length && <div className="empty-state"><FileText size={38} /><p>{t('This screenplay has no scenes.')}</p><button className="btn primary" onClick={() => openSceneForm()}><Plus size={15} /> {t('Create scene')}</button></div>}
               </div>
             ) : (
               <div className="page-preview-wrap">
                 {pagePreview.map((page, index) => (
                   <div className="print-page" key={index} style={{ transform: `scale(${zoom / 100})`, transformOrigin: 'top center' }}>
-                    {index === 0 && <div style={{ textAlign: 'center', marginBottom: '2in' }}><h1 style={{ fontSize: '18pt' }}>{project.title.toUpperCase()}</h1><p>written by</p><p><strong>{project.author || 'Unknown Author'}</strong></p><p>{project.draftVersion}</p><div style={{ pageBreakAfter: 'always' }} /></div>}
+                    {index === 0 && <div style={{ textAlign: 'center', marginBottom: '2in' }}><h1 style={{ fontSize: '18pt' }}>{project.title.toUpperCase()}</h1><p>{t('written by')}</p><p><strong>{project.author || t('Unknown Author')}</strong></p><p>{project.draftVersion}</p><div style={{ pageBreakAfter: 'always' }} /></div>}
                     {page.map((el) => <div key={el.id} className={`preview-el el-type-${el.type}`}>{el.text || '\u00a0'}</div>)}
                     <div style={{ textAlign: 'right', marginTop: '1in' }}>{index + 1}.</div>
                   </div>
@@ -968,7 +985,7 @@ export default function Editor({ initialProject, onSave, onBack, preferences, on
         {!rightCollapsed && (
           <aside className="sidebar right" style={{ width: rightWidth }}>
             <div className="resize-handle" onMouseDown={(e) => startResize('right', e)} />
-            <div className="sidebar-header"><span>Inspector</span><button className="icon-btn" onClick={() => setRightCollapsed(true)}><X size={14} /></button></div>
+            <div className="sidebar-header"><span>{t('Inspector')}</span><button className="icon-btn" onClick={() => setRightCollapsed(true)}><X size={14} /></button></div>
             <div className="sidebar-content" style={{ padding: 0 }}>
               <Inspector
                 project={project}
@@ -985,13 +1002,13 @@ export default function Editor({ initialProject, onSave, onBack, preferences, on
       </div>
 
       <div className="statusbar">
-        <span className="status-item"><span className={`status-dot ${saveState !== 'saved' ? 'dirty' : ''}`} />{saveState === 'saved' ? 'Saved locally' : saveState === 'saving' ? 'Saving…' : 'Unsaved changes'}</span>
-        <span className="status-item">Page {currentPage} of {stats.pages}</span>
-        <span className="status-item">{stats.words.toLocaleString()} words</span>
-        <span className="status-item">Scene {activeSceneNode?.scene?.number ?? '—'} / {stats.scenes}</span>
-        <span className="status-item">{activeElement ? ELEMENT_LABELS[activeElement.type] : 'No element'}</span>
-        <span className="status-item">Est. runtime {stats.runtime} min</span>
-        <span className="status-item">Zoom {zoom}%</span>
+        <span className="status-item"><span className={`status-dot ${saveState !== 'saved' ? 'dirty' : ''}`} />{saveState === 'saved' ? t('Saved locally') : saveState === 'saving' ? t('Saving…') : t('Unsaved changes')}</span>
+        <span className="status-item">{t('Page')} {currentPage} {t('of')} {stats.pages}</span>
+        <span className="status-item">{stats.words.toLocaleString()} {t('words')}</span>
+        <span className="status-item">{t('Scene')} {activeSceneNode?.scene?.number ?? '—'} / {stats.scenes}</span>
+        <span className="status-item">{activeElement ? t(ELEMENT_LABELS[activeElement.type]) : t('No element')}</span>
+        <span className="status-item">{t('Est. runtime')} {stats.runtime} {t('min')}</span>
+        <span className="status-item">{t('Zoom')} {zoom}%</span>
         <span className="spacer" />
         <span className="status-item"><Printer size={11} /> {project.settings.paperSize.toUpperCase()} • {project.settings.preset}</span>
       </div>
@@ -1000,14 +1017,14 @@ export default function Editor({ initialProject, onSave, onBack, preferences, on
         <div className="menu-pop" style={{ left: Math.min(menu.x, window.innerWidth - 260), top: Math.min(menu.y, window.innerHeight - 360) }} onMouseLeave={() => undefined}>
           {menu.kind === 'export' && (
             <>
-              <button className="menu-item" onClick={() => { exportAs('pdf'); setMenu(null); }}><Printer size={15} /> PDF / print preview<small>Professional Courier layout with title page</small></button>
-              <button className="menu-item" onClick={() => { exportAs('fountain'); setMenu(null); }}><Download size={15} /> Fountain (.fountain)<small>Plain-text screenplay interchange format</small></button>
-              <button className="menu-item" onClick={() => { exportAs('txt'); setMenu(null); }}><FileText size={15} /> Plain text (.txt)</button>
-              <button className="menu-item" onClick={() => { exportAs('html'); setMenu(null); }}><FileText size={15} /> HTML document</button>
-              <button className="menu-item" onClick={() => { exportAs('project'); setMenu(null); }}><Save size={15} /> Project file (.spproj)<small>Complete editable project backup</small></button>
+              <button className="menu-item" onClick={() => { exportAs('pdf'); setMenu(null); }}><Printer size={15} /> {t('PDF / print preview')}<small>{t('Professional Courier layout with title page')}</small></button>
+              <button className="menu-item" onClick={() => { exportAs('fountain'); setMenu(null); }}><Download size={15} /> {t('Fountain (.fountain)')}<small>{t('Plain-text screenplay interchange format')}</small></button>
+              <button className="menu-item" onClick={() => { exportAs('txt'); setMenu(null); }}><FileText size={15} /> {t('Plain text (.txt)')}</button>
+              <button className="menu-item" onClick={() => { exportAs('html'); setMenu(null); }}><FileText size={15} /> {t('HTML document')}</button>
+              <button className="menu-item" onClick={() => { exportAs('project'); setMenu(null); }}><Save size={15} /> {t('Project file (.spproj)')}<small>{t('Complete editable project backup')}</small></button>
             </>
           )}
-          {menu.kind === 'template' && <button className="menu-item" onClick={() => { saveActiveElementAsTemplate(); setMenu(null); }} disabled={!activeElement}><Save size={15} /> Save selection/element as template<small>Creates a reusable local template</small></button>}
+          {menu.kind === 'template' && <button className="menu-item" onClick={() => { saveActiveElementAsTemplate(); setMenu(null); }} disabled={!activeElement}><Save size={15} /> {t('Save selection/element as template')}<small>{t('Creates a reusable local template')}</small></button>}
           {menu.kind === 'template' && project.templates.map((template) => (
             <button className="menu-item" key={template.id} onClick={() => { insertTemplate(template, menu.sceneId, menu.elementId ?? null); setMenu(null); }}>
               <Layers size={15} /> <span style={{ flex: 1 }}>{template.name}<small>{template.command} — {template.description}</small></span>
@@ -1016,31 +1033,31 @@ export default function Editor({ initialProject, onSave, onBack, preferences, on
           {menu.kind === 'insert' && (
             <>
               {(['action', 'character', 'dialogue', 'parenthetical', 'transition', 'shot', 'scene-heading', 'page-break'] as ElementType[]).map((type) => (
-                <button className="menu-item" key={type} onClick={() => { insertElementAfter(menu.sceneId!, menu.elementId ?? null, type, type === 'transition' ? 'CUT TO:' : ''); setMenu(null); }}><Plus size={14} /> {ELEMENT_LABELS[type]}</button>
+                <button className="menu-item" key={type} onClick={() => { insertElementAfter(menu.sceneId!, menu.elementId ?? null, type, type === 'transition' ? 'CUT TO:' : ''); setMenu(null); }}><Plus size={14} /> {t(ELEMENT_LABELS[type])}</button>
               ))}
-              <button className="menu-item" onClick={() => { setMenu({ ...menu, kind: 'template' }); }}><Layers size={14} /> More templates…</button>
+              <button className="menu-item" onClick={() => { setMenu({ ...menu, kind: 'template' }); }}><Layers size={14} /> {t('More templates…')}</button>
             </>
           )}
           {menu.kind === 'element' && menuElement && (
             <>
-              <button className="menu-item" onClick={() => { insertElementAfter(menu.sceneId!, menu.elementId ?? null, project.settings.enterBehavior[menuElement.type] ?? 'action'); setMenu(null); }}><Plus size={15} /> Insert next element</button>
-              <button className="menu-item" onClick={() => { commit((p) => moveElement(p, menu.sceneId!, menu.elementId!, -1)); setMenu(null); }}><ChevronDown size={15} style={{ transform: 'rotate(180deg)' }} /> Move up</button>
-              <button className="menu-item" onClick={() => { commit((p) => moveElement(p, menu.sceneId!, menu.elementId!, 1)); setMenu(null); }}><ChevronDown size={15} /> Move down</button>
-              <button className="menu-item" onClick={() => { commit((p) => updateScene(p, menu.sceneId!, (scene) => scene.elements.length <= 1 ? scene : { ...scene, elements: scene.elements.filter((e) => e.id !== menu.elementId).map((e, i) => ({ ...e, order: i })) })); setMenu(null); }}><Trash2 size={15} /> Delete element</button>
+              <button className="menu-item" onClick={() => { insertElementAfter(menu.sceneId!, menu.elementId ?? null, project.settings.enterBehavior[menuElement.type] ?? 'action'); setMenu(null); }}><Plus size={15} /> {t('Insert next element')}</button>
+              <button className="menu-item" onClick={() => { commit((p) => moveElement(p, menu.sceneId!, menu.elementId!, -1)); setMenu(null); }}><ChevronDown size={15} style={{ transform: 'rotate(180deg)' }} /> {t('Move up')}</button>
+              <button className="menu-item" onClick={() => { commit((p) => moveElement(p, menu.sceneId!, menu.elementId!, 1)); setMenu(null); }}><ChevronDown size={15} /> {t('Move down')}</button>
+              <button className="menu-item" onClick={() => { commit((p) => updateScene(p, menu.sceneId!, (scene) => scene.elements.length <= 1 ? scene : { ...scene, elements: scene.elements.filter((e) => e.id !== menu.elementId).map((e, i) => ({ ...e, order: i })) })); setMenu(null); }}><Trash2 size={15} /> {t('Delete element')}</button>
             </>
           )}
           {menu.kind === 'node' && menuNode && (
             <>
-              <button className="menu-item" onClick={() => { toggleNode(menuNode.id); setMenu(null); }}><ChevronDown size={15} /> {menuNode.collapsed ? 'Expand' : 'Collapse'}</button>
-              {menuNode.scene && <button className="menu-item" onClick={() => { openSceneForm(); setMenu(null); }}><Plus size={15} /> New scene</button>}
-              <button className="menu-item" onClick={() => { commit((p) => duplicateNode(p, menuNode.id)); setMenu(null); }}><Copy size={15} /> Duplicate</button>
-              {menuNode.scene && <button className="menu-item" onClick={() => { setFocusSceneId(menuNode.id); setMenu(null); }}><Target size={15} /> Focus on this scene</button>}
-              {menuNode.scene && <button className="menu-item" onClick={() => { commit((p) => splitScene(p, menuNode.id, activeElementId ?? undefined)); setMenu(null); }}><Split size={15} /> Split scene</button>}
-              {menuNode.scene && <button className="menu-item" onClick={() => { commit((p) => mergeSceneWithNext(p, menuNode.id)); setMenu(null); }}><Scissors size={15} style={{ transform: 'rotate(180deg)' }} /> Merge with next scene</button>}
-              {menuNode.scene && menuNode.kind !== 'subscene' && <button className="menu-item" onClick={() => { commit((p) => convertToSubscene(p, menuNode.id)); setMenu(null); }}><ChevronRight size={15} /> Convert to subscene</button>}
-              <button className="menu-item" onClick={() => { commit((p) => { const n = findNode(p.tree, menuNode.id); if (n) n.bookmarked = !n.bookmarked; if (n?.scene) n.scene.bookmarked = n.bookmarked; return p; }); setMenu(null); }}><Bookmark size={15} /> {menuNode.bookmarked ? 'Remove bookmark' : 'Bookmark'}</button>
-              <button className="menu-item" onClick={() => { commit((p) => { const n = findNode(p.tree, menuNode.id); if (n) n.locked = !n.locked; if (n?.scene) n.scene.locked = n.locked; return p; }); setMenu(null); }}><Lock size={15} /> {menuNode.locked ? 'Unlock' : 'Lock'}</button>
-              <button className="menu-item" style={{ color: 'var(--danger)' }} onClick={() => { if (window.confirm(`Delete "${menuNode.title}"? Scenes can be restored from Deleted scenes.`)) commit((p) => deleteNode(p, menuNode.id)); setMenu(null); }}><Trash2 size={15} /> Delete</button>
+              <button className="menu-item" onClick={() => { toggleNode(menuNode.id); setMenu(null); }}><ChevronDown size={15} /> {menuNode.collapsed ? t('Expand') : t('Collapse')}</button>
+              {menuNode.scene && <button className="menu-item" onClick={() => { openSceneForm(); setMenu(null); }}><Plus size={15} /> {t('New scene')}</button>}
+              <button className="menu-item" onClick={() => { commit((p) => duplicateNode(p, menuNode.id)); setMenu(null); }}><Copy size={15} /> {t('Duplicate')}</button>
+              {menuNode.scene && <button className="menu-item" onClick={() => { setFocusSceneId(menuNode.id); setMenu(null); }}><Target size={15} /> {t('Focus on this scene')}</button>}
+              {menuNode.scene && <button className="menu-item" onClick={() => { commit((p) => splitScene(p, menuNode.id, activeElementId ?? undefined)); setMenu(null); }}><Split size={15} /> {t('Split scene')}</button>}
+              {menuNode.scene && <button className="menu-item" onClick={() => { commit((p) => mergeSceneWithNext(p, menuNode.id)); setMenu(null); }}><Scissors size={15} style={{ transform: 'rotate(180deg)' }} /> {t('Merge with next scene')}</button>}
+              {menuNode.scene && menuNode.kind !== 'subscene' && <button className="menu-item" onClick={() => { commit((p) => convertToSubscene(p, menuNode.id)); setMenu(null); }}><ChevronRight size={15} /> {t('Convert to subscene')}</button>}
+              <button className="menu-item" onClick={() => { commit((p) => { const n = findNode(p.tree, menuNode.id); if (n) n.bookmarked = !n.bookmarked; if (n?.scene) n.scene.bookmarked = n.bookmarked; return p; }); setMenu(null); }}><Bookmark size={15} /> {menuNode.bookmarked ? t('Remove bookmark') : t('Bookmark')}</button>
+              <button className="menu-item" onClick={() => { commit((p) => { const n = findNode(p.tree, menuNode.id); if (n) n.locked = !n.locked; if (n?.scene) n.scene.locked = n.locked; return p; }); setMenu(null); }}><Lock size={15} /> {menuNode.locked ? t('Unlock') : t('Lock')}</button>
+              <button className="menu-item" style={{ color: 'var(--danger)' }} onClick={() => { if (window.confirm(t('Delete "{title}"? Scenes can be restored from Deleted scenes.', { title: menuNode.title }))) commit((p) => deleteNode(p, menuNode.id)); setMenu(null); }}><Trash2 size={15} /> {t('Delete')}</button>
             </>
           )}
         </div>
@@ -1057,28 +1074,28 @@ export default function Editor({ initialProject, onSave, onBack, preferences, on
               <Zap size={14} /> <span style={{ flex: 1 }}>{template.command} — {template.name}<small>{template.description}</small></span>
             </button>
           ))}
-          {!filteredTemplates(slash.query, project).length && <div className="small muted" style={{ padding: 10 }}>No matching commands.</div>}
+          {!filteredTemplates(slash.query, project).length && <div className="small muted" style={{ padding: 10 }}>{t('No matching commands.')}</div>}
         </div>
       )}
 
       {snapshotsOpen && (
         <div className="modal-backdrop" onMouseDown={(e) => { if (e.target === e.currentTarget) setSnapshotsOpen(false); }}>
           <div className="modal" style={{ maxWidth: 620 }}>
-            <div className="modal-header"><h2 className="modal-title">Saved drafts</h2><button className="icon-btn" onClick={() => setSnapshotsOpen(false)}><X size={17} /></button></div>
+            <div className="modal-header"><h2 className="modal-title">{t('Saved drafts')}</h2><button className="icon-btn" onClick={() => setSnapshotsOpen(false)}><X size={17} /></button></div>
             <div className="modal-body">
               {snapshots.map((snapshot) => (
                 <div className="list-item" key={snapshot.id} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '9px 4px', borderBottom: '1px solid var(--border)' }}>
                   <History size={16} className="muted" />
                   <div style={{ flex: 1 }}>
                     <strong>{snapshot.name}</strong>
-                    <div className="small muted">{new Date(snapshot.createdAt).toLocaleString()} • {snapshot.automatic ? 'automatic' : 'manual'} • {calculateStats(snapshot.data).words.toLocaleString()} words</div>
+                    <div className="small muted">{new Date(snapshot.createdAt).toLocaleString()} • {snapshot.automatic ? t('automatic') : t('manual')} • {calculateStats(snapshot.data).words.toLocaleString()} {t('words')}</div>
                   </div>
-                  <button className="btn small primary" onClick={() => restoreSnapshot(snapshot)}>Restore</button>
+                  <button className="btn small primary" onClick={() => restoreSnapshot(snapshot)}>{t('Restore')}</button>
                 </div>
               ))}
-              {!snapshots.length && <div className="empty-state"><History size={34} /><p>No saved drafts yet. Use Save or Ctrl+S to create a restorable draft.</p></div>}
+              {!snapshots.length && <div className="empty-state"><History size={34} /><p>{t('No saved drafts yet. Use Save or Ctrl+S to create a restorable draft.')}</p></div>}
             </div>
-            <div className="modal-footer"><button className="btn" onClick={() => setSnapshotsOpen(false)}>Close</button></div>
+            <div className="modal-footer"><button className="btn" onClick={() => setSnapshotsOpen(false)}>{t('Close')}</button></div>
           </div>
         </div>
       )}
@@ -1093,7 +1110,7 @@ export default function Editor({ initialProject, onSave, onBack, preferences, on
         />
       )}
 
-      {focusMode && <button className="btn small" style={{ position: 'fixed', right: 18, bottom: 42, zIndex: 30 }} onClick={() => setFocusMode(false)}><Maximize2 size={13} /> Exit focus</button>}
+      {focusMode && <button className="btn small" style={{ position: 'fixed', right: 18, bottom: 42, zIndex: 30 }} onClick={() => setFocusMode(false)}><Maximize2 size={13} /> {t('Exit focus')}</button>}
     </div>
   );
 }

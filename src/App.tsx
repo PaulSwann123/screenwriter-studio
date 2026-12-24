@@ -15,6 +15,8 @@ import Dashboard from './components/Dashboard';
 import Editor from './components/Editor';
 import SettingsModal from './components/SettingsModal';
 import { loadPreferences, savePreferences, type AppPreferences } from './lib/preferences';
+import { I18nProvider } from './lib/i18n';
+import { languageDirection, resolveLanguage, translate } from './lib/translations';
 
 function preferredDark() {
   return window.matchMedia?.('(prefers-color-scheme: dark)').matches ?? false;
@@ -27,6 +29,8 @@ export default function App() {
   const [recovery, setRecovery] = useState<RecoveryRecord | null>(() => readRecovery());
   const [preferences, setPreferences] = useState<AppPreferences>(() => loadPreferences());
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const language = resolveLanguage(preferences.language);
+  const t = useCallback((source: string, vars?: Record<string, string | number>) => translate(language, source, vars), [language]);
 
   useEffect(() => {
     void listProjects().then((items) => {
@@ -44,6 +48,8 @@ export default function App() {
     document.documentElement.classList.toggle('high-contrast', preferences.highContrast);
     document.documentElement.classList.toggle('reduced-motion', preferences.reducedMotion);
     document.documentElement.classList.toggle('legible-font', preferences.legibleFont);
+    document.documentElement.lang = language;
+    document.documentElement.dir = languageDirection(language);
     document.body.style.zoom = String(preferences.interfaceScale / 100);
     savePreferences(preferences);
     const media = window.matchMedia?.('(prefers-color-scheme: dark)');
@@ -100,7 +106,7 @@ export default function App() {
     let project: Project | null = null;
     if (file.name.endsWith('.spproj') || file.name.endsWith('.json')) {
       project = deserializeProject(text);
-      if (!project) window.alert('This project file is not a valid Screenwriter Studio project.');
+      if (!project) window.alert(t('This project file is not a valid Screenwriter Studio project.'));
     } else {
       project = parseFountain(text, file.name.replace(/\.(fountain|txt)$/i, '') || 'Imported Screenplay');
     }
@@ -111,7 +117,7 @@ export default function App() {
     await saveProject(project);
     await reload();
     setActiveProject(project);
-  }, [reload]);
+  }, [reload, t]);
 
   const recover = useCallback(async (record: RecoveryRecord) => {
     await saveProject(record.project);
@@ -123,12 +129,12 @@ export default function App() {
   }, [reload]);
 
   if (!loaded) {
-    return <div className="h-full grid place-items-center"><div className="muted">Loading Screenwriter Studio…</div></div>;
+    return <div className="h-full grid place-items-center"><div className="muted">{t('Loading Screenwriter Studio…')}</div></div>;
   }
 
   if (activeProject) {
     return (
-      <>
+      <I18nProvider preference={preferences.language}>
         <Editor
           key={activeProject.id}
           initialProject={activeProject}
@@ -140,12 +146,12 @@ export default function App() {
           preferences={preferences}
           onPreferencesChange={updatePreferences}
         />
-      </>
+      </I18nProvider>
     );
   }
 
   return (
-    <>
+    <I18nProvider preference={preferences.language}>
       <Dashboard
         projects={projects}
         recovery={recovery}
@@ -155,7 +161,7 @@ export default function App() {
         onTogglePin={(project) => void persist({ ...project, pinned: !project.pinned })}
         onToggleArchive={(project) => void persist({ ...project, archived: !project.archived })}
         onDeleteProject={(project) => {
-          if (window.confirm(`Permanently delete "${project.title}" and its local snapshots? This cannot be undone.`)) {
+          if (window.confirm(t('Permanently delete "{title}" and its local snapshots? This cannot be undone.', { title: project.title }))) {
             void deleteProject(project.id).then(reload);
           }
         }}
@@ -173,6 +179,6 @@ export default function App() {
           onClose={() => setSettingsOpen(false)}
         />
       )}
-    </>
+    </I18nProvider>
   );
 }
