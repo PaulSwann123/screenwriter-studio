@@ -112,7 +112,7 @@ npm run msix:win
 
 The generated unsigned `.msix`, checksum, and build receipt are written to `release/`. Do not sign the package before Store submission; Partner Center signs it during publication. The default package version is `1.0.0.0`, satisfying the Store requirement that the revision component is zero.
 
-Regenerate the required tile assets after changing `build/icon.png`:
+Regenerate the required tile assets after changing `build/icon-master.png` or `build/icon.png`:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File scripts/generate-store-assets.ps1
